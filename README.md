@@ -1,162 +1,103 @@
 # Title II Course Status Summaries
 
-Turns course-report JSON exports into readable accessibility summaries — as a local web app or as Markdown
-files — and tracks how each course changes from report to report.
+A local web app that turns YuJa Panorama course-report exports (`.json`) into readable accessibility
+summaries, tracks how each course changes from report to report, and rolls courses up by department:
+compilation reports on the shared drive and each department's Resource Inventory in Google Sheets.
 
-## Setup
+- [Quick start](#quick-start)
+- [How it fits together](#how-it-fits-together)
+- [Using the app](#using-the-app)
+- [Getting reports in](#getting-reports-in)
+- [Courses, subjects and departments](#courses-subjects-and-departments)
+- [What the app produces](#what-the-app-produces)
+- [Shared data folder](#shared-data-folder)
+- [Google setup (Gmail and Sheets)](#google-setup-gmail-and-sheets)
+- [Packaged app for people without Python](#packaged-app-for-people-without-python)
+- [Command line](#command-line)
+- [Project layout](#project-layout)
+
+## Quick start
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-```
-
-## Web app
-
-```powershell
 .venv\Scripts\python app.py            # then open the address it prints
-.venv\Scripts\python app.py --debug    # auto-reload while developing
 ```
 
-It serves on the first free port from 5077 (so a second copy gets 5078); `--port <n>` picks one, and
-`--data-dir <folder>` uses another data folder for that run.
-
-- **All courses** — each course's latest report: course number, term (F26, W27, …), instructor, overall
-  score and its change since the previous report, files, remediated, severe issues, latest report date
-  and department. Sort by any column.
-  - **Dept.** — courses matched in the Course History report take their department from their subject;
-    for the rest, choose one here (saved immediately to `course_departments.json`).
-  - **Select by Department** and **Select by Academic year and Term** check the matching courses; used
-    together they combine (e.g. ECE courses in F26). Academic years run Fall through Summer.
-  - **Generate All Reports for All Departments** — for every course, checked or not: a compilation
-    report for each department (plus Other for courses with none) and every department's inventory.
-  - **Generate Department Compilation Report** — one self-contained HTML file of the checked courses
-    (an overview table with totals, then each course's latest report), saved to
-    `Department Instructional Digital Resource Reports\Course Accessibility Compilation Reports - <dept>`
-    in the data folder, for the department chosen under Select by Department, or `- Other` if none.
-    Files are named by date and time and never overwrite one another.
-  - **Generate Department Resource Inventory** — writes the checked courses into their departments'
-    Google Sheets (see [Department Resource Inventory](#department-resource-inventory)).
-- **Course page** — pick any report received for the course. Shows changes since the previous report, a
-  history chart and table across all reports, the monthly score trend, where-to-start priorities, file
-  types, and severe/major/minor issue tables. A report stored by mistake can be deleted here.
-- **Download report (HTML)** — a single self-contained `.html` file of the report you're viewing (styles and
-  charts inline, no scripts or external links) to email or share. Its history stops at that report.
-  Recipients can open it in any browser, or print it to PDF.
-- **Subjects** — upload the Course History report (below) and map each subject to a department.
-- **Departments** — the departments with their full names, subjects and course counts; add, rename or
-  remove them here (saved as `departments.json` in the data folder). A new department needs its own
-  inventory Google Sheet. A new short name carries the department's subjects, chosen course
-  departments and compilation folder over; its Google Sheet is renamed by hand. Removing a department
-  leaves its subjects and courses with none, and doesn't delete anything on the shared drive.
-- **Email** — pull reports from a Gmail inbox (below).
-- **Settings** — choose the data folder (below).
-- **Add reports by hand** — upload exports on the home page, or drop them into `CourseReports/`; they're
-  filed into their course's history automatically.
+| Option | Effect |
+| --- | --- |
+| `--port <n>` | Serve on this port. By default the first free port from 5077 is used, so a second copy gets 5078. |
+| `--data-dir <folder>` | Use another data folder for this run only (see [Shared data folder](#shared-data-folder)). |
+| `--debug` | Auto-reload while developing. |
 
 The server listens on `127.0.0.1` only.
 
-## Course History report
+## How it fits together
 
-Upload the registrar's **Course History - S0041.xlsx** on the Subjects page to fill in each course's
-number (e.g. EE 347), instructor (shown as R. Bass) and department. A new upload replaces the last one.
+1. **Reports come in** from Gmail or by hand, and each is stored unmodified under its course.
+2. **Courses are identified** with the registrar's Course History report (course number, instructor,
+   subject), and each subject is mapped to a department.
+3. **Reports go out** per department: an HTML compilation report saved to the shared drive, and rows in
+   the department's Google Sheets inventory.
 
-A report named "Power Systems I 001 Fall 2026" matches rows titled POWER SYSTEMS I, section 001, term
-202604 (YYYYTT: 01 Winter, 02 Spring, 03 Summer, 04 Fall). Punctuation is ignored, so
-"Sem_ Intro Research & Training" matches SEM: INTRO RESEARCH & TRAINING, and a name ending in a course
-and section, like "Lab For Ece 221 ECE-221L-002", also matches on that subject and number.
-Cross-listed rows are combined (EE 430/530), and two sections of a course in one term get their section
-number (ECE 221L-001). A matched course's department comes from its subject, mapped on the **Subjects**
-page (saved as `subject_departments.json`); a subject named like a department, such as ECE, maps to it
-unless set otherwise. Courses not in the spreadsheet keep their name and the Dept. dropdown.
+## Using the app
 
-Only the needed columns are kept, in `course_history.json` in the data folder. The `.xlsx` itself is
-git-ignored: it names instructors and this repo is public.
-
-## Department Resource Inventory
-
-Each department has a Google Sheet, **Instructional Digital Resource Inventory - &lt;dept&gt;**, found by
-name on Google Drive. Courses go on its "Department Resource Inventory" sheet: a course already listed
-(same Course Name and Term) is updated, and others are added below the last row, with the sheet's table
-extended to cover them. Courses with no department are skipped.
-
-| Column | Value |
+| Page | What it's for |
 | --- | --- |
-| Course Name, Term, Instructor Name | e.g. EE 347, F26, R. Bass |
-| Priority Tracking | Overall score above 90: Completed; below 50: First: Highest; 50–90 split evenly into Second, Third, Fourth |
-| Archive | Never written; it's ticked by hand |
-| Needs Review | TRUE when the score is below 80 |
-| Accessibility Confirmed | TRUE when the score is 80 or more |
-| Date Confirmed | Date of the first report scoring 80 or more |
+| **All courses** (home) | Every course's latest report, with sorting, selection and the department reports. |
+| **Course page** | One course in detail, any report received for it, and a downloadable copy. |
+| **Subjects** | Upload the Course History report and map each subject to a department. |
+| **Departments** | Add, rename or remove departments. |
+| **Email** | Connect Gmail and check for new reports. |
+| **Settings** | Choose the shared data folder. |
 
-A course with no files (YuJa reports its score as 0) counts as Completed and confirmed, dated by its
-first report with no files. Blank values never overwrite what's in the sheet, so dates typed in by hand
-stay. See [Writing to Google Sheets](#writing-to-google-sheets) for the one-time setup.
+### All courses
 
-## Shared data folder
+- **Columns:** course number, term (F26, W27, …), instructor, overall score and its change since the
+  previous report, files, remediated, severe issues, latest report date and department. Click a column
+  heading to sort.
+- **Dept.:** courses matched in the Course History take their department from their subject. For the
+  rest, choose one here; it's saved right away.
+- **Select by Department** and **Select by Academic year and Term** check the matching courses. Used
+  together, they combine (for example, ECE courses in F26). Academic years run Fall through Summer.
+- **Generate All Reports for All Departments:** covers every course, checked or not. It makes a
+  compilation report for each department (plus Other for courses with none) and writes every
+  department's inventory.
+- **Generate Department Compilation Report:** makes a report of the checked courses, filed under the
+  department chosen in Select by Department, or Other if none.
+- **Generate Department Resource Inventory:** writes the checked courses into their departments'
+  Google Sheets.
+- **Upload reports:** add exports by hand (see [Getting reports in](#getting-reports-in)).
 
-The **data folder** holds everything the app shares between its users:
+The compilation and inventory are described under [What the app produces](#what-the-app-produces).
 
-| In the data folder | What |
-| --- | --- |
-| `CourseReports/` | Stored reports (see [How reports are stored](#how-reports-are-stored)) |
-| `Department Instructional Digital Resource Reports/` | Saved compilation reports, a folder per department |
-| `course_departments.json` | Departments chosen in the Dept. column |
-| `departments.json` | The department list (Departments page) |
-| `subject_departments.json` | Subject → department (Subjects page) |
-| `course_history.json` | The needed columns of the last Course History upload |
+### Course page
 
-Choose it on the **Settings** page; the choice is saved on that computer in `app_settings.json`
-(git-ignored). Running from source with no choice saved, the project folder is used, and the files
-above are git-ignored there.
+- **Report picker:** choose any report received for the course.
+- **Contents:**
+  - changes since the previous report
+  - a history chart and table across all reports
+  - the monthly score trend
+  - where-to-start priorities
+  - file types
+  - severe, major and minor issue tables
+- **Download report (HTML):** a single self-contained file of the report you're viewing, to email or
+  share. Its styles and charts are inline, with no scripts or external links, and its history stops at
+  that report. Recipients open it in any browser or print it to PDF.
+- **Delete:** removes a report that was stored by mistake.
 
-To share reports with colleagues, use a synced folder such as a Google shared drive
-(`G:\Shared drives\MCECS ADA Course Reports`) via Google Drive for desktop, and point everyone's copy of
-the app at it. Mark the folder **Available offline** so pages load quickly. One person checks email;
-everyone sees the new reports once Drive syncs.
+## Getting reports in
 
-## Packaged app for people without Python
+- **Gmail:** on the **Email** page, set the sender and/or subject the reports arrive with, then click
+  **Check email**. Every `.json` attachment on a matching message is stored, stamped with the time the
+  email arrived. Messages already processed are skipped, and the same report is never stored twice. It
+  needs a one-time setup, described under [Google setup](#google-setup-gmail-and-sheets).
+- **By hand:** upload exports on the home page, or drop them into `CourseReports/` in the data folder.
+  They're filed into their course's history automatically.
+- **From instructors:** [PanoramaInstructions.docx](PanoramaInstructions.docx) walks an instructor
+  through setting up automated export of Panorama reports from their Canvas course.
 
-```powershell
-.\build.ps1
-```
-
-Builds `dist\Course Accessibility Reports\` and a `.zip` of it. Recipients unzip it anywhere local (not
-inside Google Drive), double-click `Course Accessibility Reports.exe`, and pick the data folder on first
-run. A console window shows the app is running; closing it stops the app. Windows may warn about an
-unsigned app the first time (**More info → Run anyway**). Rebuild and resend after changing the app.
-
-The packaged app keeps its `app_settings.json`, and any Gmail or Google Sheets sign-in, next to the `.exe`.
-
-## Importing reports from Gmail
-
-One-time setup (details are on the app's Email page):
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), enable the **Gmail API**, configure the
-   OAuth consent screen, and create an **OAuth client ID** of type **Desktop app**.
-2. Save the downloaded JSON as `secrets/credentials.json`.
-3. In the app, open **Email**, set the sender and/or subject the reports arrive with, and click
-   **Connect Gmail**. Sign in and allow read-only access.
-
-Then click **Check email** whenever new reports may have arrived. Every `.json` attachment on a matching
-message is stored as a snapshot stamped with the time the email arrived. Messages already processed are
-skipped, and the same report is never stored twice.
-
-`secrets/` (OAuth client and token) and `mail_settings.json` are git-ignored — this repo is public.
-
-## Writing to Google Sheets
-
-**Generate Department Resource Inventory** uses the same OAuth client as Gmail (`secrets/credentials.json`).
-One-time setup:
-
-1. In the same Google Cloud project, enable the **Google Sheets API** and the **Google Drive API**.
-2. Click **Generate Department Resource Inventory**. The first time, a browser tab asks you to sign in
-   and allow the app to edit your spreadsheets and see your Drive file names (used only to find each
-   department's sheet by name). The sign-in is saved to `secrets/sheets_token.json`; delete that file to
-   sign in again.
-
-The account you sign in with needs edit access to the department sheets.
-
-## How reports are stored
+### How reports are stored
 
 ```
 CourseReports/
@@ -165,8 +106,163 @@ CourseReports/
     2026-11-30_091500.json
 ```
 
-The course name comes from the export's file name, e.g. `course-report (Power Systems I 001 Fall 2026).json`.
-Characters a folder name can't hold, such as `:` and `/`, become `_` ("Finite Element Mod_anlys 001 Fall 2026").
+- **Course name:** taken from the export's file name, for example
+  `course-report (Power Systems I 001 Fall 2026).json`.
+- **Folder names:** characters a folder name can't hold, such as `:` and `/`, become `_`. For example,
+  "Finite Element Mod_anlys 001 Fall 2026".
+- **Courses with no files:** YuJa sends a report whose months are all "N/A" and whose score is 0. The
+  app treats it as a course with nothing to fix.
+
+## Courses, subjects and departments
+
+### Course History report
+
+Upload the registrar's **Course History - S0041.xlsx** on the **Subjects** page. It fills in each
+course's number (for example EE 347), its instructor (shown as R. Bass) and its subject. A new upload
+replaces the last one.
+
+A report named "Power Systems I 001 Fall 2026" matches rows with:
+
+- the title POWER SYSTEMS I
+- section 001
+- term 202604. Terms are written as YYYYTT: 01 Winter, 02 Spring, 03 Summer, 04 Fall.
+
+The matching rules:
+
+- **Punctuation is ignored.** "Sem_ Intro Research & Training" matches SEM: INTRO RESEARCH & TRAINING.
+- **Course and section in the name:** a name ending in both, like "Lab For Ece 221 ECE-221L-002", also
+  matches on that subject and number.
+- **Cross-listed rows are combined,** for example EE 430/530.
+- **Several sections in one term:** each keeps its section number, for example ECE 221L-001.
+- **Courses not in the spreadsheet** keep their report name, and their department is chosen in the
+  Dept. column.
+
+The app keeps only the columns it needs, in `course_history.json` in the data folder. The `.xlsx` itself
+is git-ignored: it names instructors, and this repo is public.
+
+### Subjects
+
+The **Subjects** page maps each subject to a department. A subject named like a department, such as
+ECE, maps to it unless set otherwise.
+
+### Departments
+
+The **Departments** page lists each department's short name, full name, subjects and course count. It
+starts with:
+
+| Short name | Full name |
+| --- | --- |
+| ECE | Electrical & Computer Engineering |
+| MME | Mechanical & Materials Engineering |
+| CEE | Civil & Environmental Engineering |
+| CS | Computer Science |
+| ETM | Engineering & Technology Management |
+
+- **Short names** are 2 to 6 letters. A short name names the department's compilation folder and its
+  inventory spreadsheet.
+- **Adding** a department also needs its own inventory Google Sheet, created by hand.
+- **Renaming** to a new short name moves its subjects, chosen course departments and compilation folder
+  over. Rename its Google Sheet by hand.
+- **Removing** a department leaves its subjects and courses with no department. Nothing on the shared
+  drive is deleted.
+
+## What the app produces
+
+### Compilation report
+
+The compilation is one self-contained HTML file. It holds an overview table with totals, followed by
+each course's latest report. It's saved in the data folder, under:
+
+```
+Department Instructional Digital Resource Reports\
+  Course Accessibility Compilation Reports - <dept>\
+    course-accessibility-compilation-2026-12-03_141500.html
+```
+
+Files are named by date and time, so they never overwrite one another.
+
+### Department Resource Inventory
+
+Each department has a Google Sheet named **Instructional Digital Resource Inventory - &lt;dept&gt;**,
+found by name on Google Drive. Courses go on its "Department Resource Inventory" tab:
+
+- A course already listed (same Course Name and Term) is updated.
+- Other courses are added below the last row, and the sheet's table is extended to cover them.
+- Courses with no department are skipped.
+
+| Column | Value |
+| --- | --- |
+| Course Name, Term, Instructor Name | For example EE 347, F26, R. Bass. |
+| Priority Tracking | Above 90: Completed. Below 50: First: Highest. 50 to 90 splits evenly into Second, Third and Fourth. |
+| Archive | Never written; it's ticked by hand. |
+| Needs Review | TRUE when the score is below 80. |
+| Accessibility Confirmed | TRUE when the score is 80 or more. |
+| Date Confirmed | Date of the first report scoring 80 or more. |
+
+- **Courses with no files** count as Completed and confirmed, dated by their first report with no
+  files.
+- **Courses with no scores yet** get a blank priority.
+- **Blank values never overwrite** what's in the sheet, so dates typed in by hand stay.
+
+## Shared data folder
+
+The **data folder** holds everything the app shares between its users:
+
+| In the data folder | What |
+| --- | --- |
+| `CourseReports/` | Stored reports |
+| `Department Instructional Digital Resource Reports/` | Saved compilation reports, a folder per department |
+| `course_departments.json` | Departments chosen in the Dept. column |
+| `departments.json` | The department list |
+| `subject_departments.json` | Subject → department |
+| `course_history.json` | The needed columns of the last Course History upload |
+
+- **Choosing it:** use the **Settings** page. The choice is saved on that computer in
+  `app_settings.json`, which is git-ignored.
+- **Default:** running from source with no choice saved, the project folder is used. The files above
+  are git-ignored there.
+
+To share with colleagues, point everyone's copy of the app at a synced folder: the Google shared drive
+`G:\Shared drives\MCECS ADA Course Reports`, through Google Drive for desktop. Mark the folder
+**Available offline** so pages load quickly. One person checks email, and everyone sees the new reports
+once Drive syncs.
+
+## Google setup (Gmail and Sheets)
+
+Both features use one OAuth client. One-time setup:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable the **Gmail API**, the **Google
+   Sheets API** and the **Google Drive API**.
+2. Configure the OAuth consent screen, then create an **OAuth client ID** of type **Desktop app**.
+3. Save the downloaded JSON as `secrets/credentials.json`.
+
+Each feature then signs in separately:
+
+| Feature | Sign-in | Saved to |
+| --- | --- | --- |
+| Gmail import | On **Email**, click **Connect Gmail** and allow read-only access. | `secrets/token.json` |
+| Resource Inventory | The first **Generate Department Resource Inventory** opens a browser tab. Allow editing your spreadsheets and seeing your Drive file names; the names are used only to find each department's sheet. | `secrets/sheets_token.json` |
+
+To sign in again, delete the token file. The account that writes the inventory needs edit access to
+the department sheets.
+
+`secrets/` and `mail_settings.json` are git-ignored, because this repo is public.
+
+## Packaged app for people without Python
+
+```powershell
+.\build.ps1
+```
+
+This builds `dist\Course Accessibility Reports\` and a `.zip` of it.
+
+1. Recipients unzip it anywhere local, not inside Google Drive.
+2. They double-click `Course Accessibility Reports.exe` and pick the data folder on first run.
+3. A console window shows the app is running; closing it stops the app.
+
+Windows may warn about an unsigned app the first time; choose **More info → Run anyway**. The packaged
+app keeps its `app_settings.json`, and any Google sign-ins, next to the `.exe`. Rebuild and resend it
+after changing the app.
 
 ## Command line
 
@@ -174,19 +270,21 @@ Characters a folder name can't hold, such as `:` and `/`, become `_` ("Finite El
 python accessibility_report.py "CourseReports\Power Systems I 001 Fall 2026\*.json" --out-dir reports
 ```
 
-Writes `<course>.md` plus a `<course>-trend.png` chart (needs matplotlib) per export.
+This writes `<course>.md` for each export, plus a `<course>-trend.png` chart. The chart needs
+matplotlib. [power-systems-i-001-fall-2026.md](power-systems-i-001-fall-2026.md) is a sample.
 
-## Layout
+## Project layout
 
 | File | Purpose |
 | --- | --- |
+| `app.py` | Flask app: pages, departments, compilations, inventory, SVG charts |
 | `accessibility_report.py` | Parsing and analysis (`summarize()`), Markdown output, CLI |
 | `report_store.py` | Timestamped snapshots per course |
 | `course_history.py` | Course History (.xlsx) import, course matching, subject → department |
 | `gmail_source.py` | Gmail sign-in and attachment import |
-| `sheets_inventory.py` | Department Resource Inventory Google Sheets |
-| `app.py` | Flask app: pages, departments, compilations, SVG charts |
+| `sheets_inventory.py` | Department Resource Inventory in Google Sheets |
 | `app_settings.py` | App and data folder locations |
 | `build.ps1` | Packages the app as a Windows program |
 | `templates/`, `static/` | Pages and styles |
+| `PanoramaInstructions.docx` | Instructor guide: automated Panorama export from Canvas |
 | `power-systems-i-001-fall-2026.md` | Sample command-line report |
