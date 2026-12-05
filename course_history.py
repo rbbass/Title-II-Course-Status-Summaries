@@ -29,9 +29,11 @@ DEFAULT_SUBJECT_DEPARTMENTS = {"ECE": "ECE", "EE": "ECE"}
 COLUMNS = {"subject": "Subject", "course": "Course", "term": "Term", "sec": "Sec", "title": "Title",
            "last": "Instructor_Last_Name", "first": "Instructor_First_Name"}
 
-# "Power Systems I 001", or with the course spelled out: "Lab For Ece 221 ECE-221L-002".
+# "Power Systems I 001", or with the course spelled out: "Lab For Ece 221 ECE-221L-002". Sections can
+# be letters and digits ("LB1", "LCT", "00A"), and a combined course shell lists several, "001/002",
+# which a folder name stores as "001_002".
 SECTION_RE = re.compile(r"^(?P<title>.+?)\s+(?:(?P<subject>[A-Za-z]{1,6})-(?P<course>\w+)-(?P<xsec>\w{1,4})"
-                        r"|(?P<sec>\d{1,3}))$")
+                        r"|(?P<sec>[A-Za-z0-9]{1,4}(?:[_/][A-Za-z0-9]{1,4})*))$")
 
 
 class HistoryError(ValueError):
@@ -154,13 +156,26 @@ def lookup(history: dict | None, name: str, season: str, year: int,
     """
     if not history:
         return None
+    term = f"{year}{SEASON_CODES[season]}"
+
+    def find(title: str, secs: list[str] | None, subject: str | None, number: str | None) -> list[dict]:
+        title = _norm(title)
+        return [r for r in history["records"] if r["term"] == term and _norm(r["title"]) == title
+                and (secs is None or any(_same_section(r["sec"], s) for s in secs))
+                and (subject is None or (r["subject"].upper(), r["course"].upper()) == (subject, number))]
+
     m = SECTION_RE.match(name)
-    title, sec = (m["title"], m["sec"] or m["xsec"]) if m else (name, None)
-    subject, number = (m["subject"].upper(), m["course"].upper()) if m and m["subject"] else (None, None)
-    term, title = f"{year}{SEASON_CODES[season]}", _norm(title)
-    hits = [r for r in history["records"] if r["term"] == term and _norm(r["title"]) == title
-            and (sec is None or _same_section(r["sec"], sec))
-            and (subject is None or (r["subject"].upper(), r["course"].upper()) == (subject, number))]
+    secs = None
+    if m and m["subject"]:
+        secs = [m["xsec"]]
+        hits = find(m["title"], secs, m["subject"].upper(), m["course"].upper())
+    elif m:
+        secs = re.split(r"[_/]", m["sec"])
+        hits = find(m["title"], secs, None, None)
+    else:
+        hits = []
+    if not hits:  # no section after all: the last word belongs to the title ("Circuits II")
+        secs, hits = None, find(name, None, None, None)
     if not hits:
         return None
 
@@ -171,6 +186,6 @@ def lookup(history: dict | None, name: str, season: str, year: int,
     instructors = list({(r["first"], r["last"]): None for r in hits if r["last"]})
     depts = {department(r["subject"], mapping, departments) for r in hits} - {""}
     return {"code": " / ".join(f"{s} {'/'.join(n)}" for s, n in numbers.items()),
-            "sec": sec or hits[0]["sec"],
+            "sec": "/".join(secs) if secs else hits[0]["sec"],
             "instructors": [{"first": f, "last": l} for f, l in instructors],
             "dept": depts.pop() if len(depts) == 1 else ""}

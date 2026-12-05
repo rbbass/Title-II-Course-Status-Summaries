@@ -132,6 +132,9 @@ The matching rules:
 - **Punctuation is ignored.** "Sem_ Intro Research & Training" matches SEM: INTRO RESEARCH & TRAINING.
 - **Course and section in the name:** a name ending in both, like "Lab For Ece 221 ECE-221L-002", also
   matches on that subject and number.
+- **Sections can be letters and digits,** like LB1, LC1 or LCT.
+- **Combined course shells** list several sections, like "Statics 001_002". They match every listed
+  section, with each section's instructor (EAS 211, sections 001/002).
 - **Cross-listed rows are combined,** for example EE 430/530.
 - **Several sections in one term:** each keeps its section number, for example ECE 221L-001.
 - **Courses not in the spreadsheet** keep their report name, and their department is chosen in the
