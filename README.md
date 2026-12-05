@@ -197,7 +197,7 @@ found by name on Google Drive. Courses go on its "Department Resource Inventory"
 | --- | --- |
 | Course Name, Term, Instructor Name | For example EE 347, F26, R. Bass. |
 | Priority Tracking | Above 90: Completed. Below 50: First: Highest. 50 to 90 splits evenly into Second, Third and Fourth. |
-| Archive | Never written; it's ticked by hand. |
+| Archive | TRUE for courses from an earlier academic year (Fall through Summer, turning over on September 1). Otherwise left as it is, so a box ticked by hand stays ticked. |
 | Needs Review | TRUE when the score is below 80. |
 | Accessibility Confirmed | TRUE when the score is 80 or more. |
 | Date Confirmed | Date of the first report scoring 80 or more. |

@@ -2,9 +2,9 @@
 
 The spreadsheet is found by name on Google Drive (Drive for desktop's .gsheet files can't be read from
 disk). On its "Department Resource Inventory" sheet, a course already listed (same Course Name and
-Term) is updated in place, and a new course is added below the last row in use. Archive is never
-written (it is ticked by hand), and an empty value never overwrites something already in the sheet,
-so a date typed into Date Confirmed stays put. If added rows run past the sheet's table, the table is
+Term) is updated in place, and a new course is added below the last row in use. Archive is ticked
+for courses from an earlier academic year and otherwise left alone, and an empty value never
+overwrites something already in the sheet, so a date typed into Date Confirmed stays put. If added rows run past the sheet's table, the table is
 extended so they get its dropdowns and checkboxes.
 
 Setup (once): in the Google Cloud project that holds secrets/credentials.json (see gmail_source.py),
@@ -99,7 +99,7 @@ def plan(values: list[list], records: list[dict]) -> tuple[list[tuple[int, int, 
             row = existing[key] = last
             added += 1
         for field, value in rec.items():
-            if field != "archive" and field in cols and value is not None and value != "":
+            if field in cols and value is not None and value != "":
                 writes.append((row, cols[field], value))
     return writes, updated, added, last
 

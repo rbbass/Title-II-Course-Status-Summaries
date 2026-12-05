@@ -23,7 +23,7 @@ import re
 import socket
 import threading
 import webbrowser
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, Response, abort, flash, redirect, render_template, request, url_for
@@ -86,7 +86,13 @@ def split_term(course: str) -> tuple[str, dict | None]:
     season, year = m["season"].title(), int(m["year"])
     start = year if season == "Fall" else year - 1
     return m["name"], {"label": f"{SEASON_ABBR[season]}{year % 100:02d}", "long": f"{season} {year}", "key": (year, SEASONS[season]), "season": season, "year": year,
-                       "ay": f"{start}–{(start + 1) % 100:02d}"}
+                       "ay": f"{start}–{(start + 1) % 100:02d}", "ay_start": start}
+
+
+def current_ay_start(today: date | None = None) -> int:
+    """The year the current academic year began: Fall through Summer, turning over on September 1."""
+    today = today or date.today()
+    return today.year if today.month >= 9 else today.year - 1
 
 
 def term_groups(rows: list[dict]) -> list[dict]:
@@ -752,6 +758,7 @@ def write_inventory(chosen: list[dict]) -> None:
     by_dept: dict[str, list[dict]] = {}
     no_dept = []
     codes = dept_codes()
+    this_ay = current_ay_start()
     for c in chosen:
         if c["dept"] not in codes:
             no_dept.append(c["label"])
@@ -770,6 +777,8 @@ def write_inventory(chosen: list[dict]) -> None:
         by_dept.setdefault(c["dept"], []).append({
             "course": c["label"], "term": c["term"]["label"] if c["term"] else "",
             "instructor": c["instructors"], "priority": pri,
+            # Courses from an earlier academic year are archived; this year's are left as they are.
+            "archive": True if c["term"] and c["term"]["ay_start"] < this_ay else None,
             "needs_review": None if confirmed is None else not confirmed, "confirmed": confirmed,
             "date": first_confirmed.date() if first_confirmed else None})
 
